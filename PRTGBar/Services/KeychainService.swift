@@ -1,27 +1,33 @@
 import Foundation
 import Security
 
+struct KeychainError: LocalizedError {
+    let status: OSStatus
+
+    var errorDescription: String? {
+        SecCopyErrorMessageString(status, nil) as String? ?? "Keychain status \(status)"
+    }
+}
+
 enum KeychainService {
     private static let service = "com.konradmichalik.prtgbar"
 
-    static func save(_ value: String, account: String) {
-        guard let data = value.data(using: .utf8) else { return }
+    static func save(_ value: String, account: String) throws {
+        let previous = try? read(account: account)
 
         // Delete first so a fresh ACL is created with the current code signature.
         // This prevents Keychain prompts after ad-hoc re-signing ("Sign to Run Locally").
-        delete(account: account)
+        try delete(account: account)
 
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-            kSecValueData: data
-        ]
-
-        SecItemAdd(query as CFDictionary, nil)
+        let status = add(value, account: account)
+        guard status == errSecSuccess else {
+            if let previous { _ = add(previous, account: account) }
+            throw KeychainError(status: status)
+        }
     }
 
-    static func read(account: String) -> String? {
+    /// Returns nil when no item exists and throws for any other failure, so callers can tell the two apart.
+    static func read(account: String) throws -> String? {
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
@@ -31,18 +37,29 @@ enum KeychainService {
         ]
 
         var result: AnyObject?
-        SecItemCopyMatching(query as CFDictionary, &result)
-
-        guard let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+        return (result as? Data).flatMap { String(data: $0, encoding: .utf8) }
     }
 
-    static func delete(account: String) {
+    static func delete(account: String) throws {
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: account
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
+    }
+
+    private static func add(_ value: String, account: String) -> OSStatus {
+        let query: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: account,
+            kSecValueData: Data(value.utf8)
+        ]
+        return SecItemAdd(query as CFDictionary, nil)
     }
 }
