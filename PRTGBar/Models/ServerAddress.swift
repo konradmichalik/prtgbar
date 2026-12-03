@@ -23,6 +23,12 @@ struct ServerAddress: Equatable {
         "\(scheme)://\(host)\(port.map { ":\($0)" } ?? "")"
     }
 
+    /// Whether two typed addresses point at the same server, so a cosmetic edit keeps history and alert state.
+    static func areSame(_ lhs: String, _ rhs: String) -> Bool {
+        guard let left = ServerAddress(lhs), let right = ServerAddress(rhs) else { return lhs == rhs }
+        return left.key == right.key
+    }
+
     func url(path: String, queryItems: [URLQueryItem]? = nil, includePort: Bool = true) -> URL? {
         var components = URLComponents()
         components.scheme = scheme
