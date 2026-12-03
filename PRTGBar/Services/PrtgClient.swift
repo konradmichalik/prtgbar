@@ -7,6 +7,7 @@ enum PrtgClientError: LocalizedError {
     case serverMessage(Int, String)
     case networkError(Error)
     case decodingError(Error)
+    case untrustedCertificate(fingerprint: String, changed: Bool)
     case readOnly
     case partiallyAcknowledged(failed: Int, total: Int)
 
@@ -18,6 +19,9 @@ enum PrtgClientError: LocalizedError {
         case .serverMessage(let code, let message): "Server returned error \(code): \(message)"
         case .networkError(let error): "Network error: \(error.localizedDescription)"
         case .decodingError(let error): "Failed to parse response: \(error.localizedDescription)"
+        case .untrustedCertificate(let fingerprint, let changed):
+            (changed ? "The server certificate changed" : "The server certificate is not trusted")
+                + " (SHA-256 \(CertificateFingerprint.display(fingerprint))). Review it in Settings, Server."
         case .readOnly: "This API key is read-only or lacks permission for this action."
         case .partiallyAcknowledged(let failed, let total): "\(failed) of \(total) sensors could not be acknowledged."
         }
@@ -93,63 +97,33 @@ private struct V1Row: Decodable {
     }
 }
 
-// MARK: - SSL Delegate
-
-private final class SelfSignedDelegate: NSObject, URLSessionDelegate, Sendable {
-    func urlSession(
-        _ session: URLSession,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-    ) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              let trust = challenge.protectionSpace.serverTrust else {
-            completionHandler(.performDefaultHandling, nil)
-            return
-        }
-        completionHandler(.useCredential, URLCredential(trust: trust))
-    }
-}
-
 // MARK: - Client
 
 enum PrtgClient {
-    private static let selfSignedDelegate = SelfSignedDelegate()
-
-    private static let selfSignedSession: URLSession = {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 30
-        config.timeoutIntervalForResource = 60
-        return URLSession(configuration: config, delegate: selfSignedDelegate, delegateQueue: nil)
-    }()
-
-    private static let strictSession: URLSession = {
+    /// One session per request, so a connection accepted under one trust policy is never reused under another.
+    private static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 60
         return URLSession(configuration: config)
-    }()
-
-    private static func session(acceptSelfSigned: Bool) -> URLSession {
-        acceptSelfSigned ? selfSignedSession : strictSession
     }
 
     // MARK: - Fetch Objects
 
     static func fetchObjects(
-        serverURL: String, token: String, acceptSelfSignedCerts: Bool = true
+        serverURL: String, token: String, trust: TLSTrust = .system
     ) async throws -> [PrtgObject] {
-        let ssl = acceptSelfSignedCerts
         async let probes = fetchTable(
-            serverURL: serverURL, token: token, content: "probenode", kind: .probedevice, acceptSelfSignedCerts: ssl
+            serverURL: serverURL, token: token, content: "probenode", kind: .probedevice, trust: trust
         )
         async let groups = fetchTable(
-            serverURL: serverURL, token: token, content: "groups", kind: .group, acceptSelfSignedCerts: ssl
+            serverURL: serverURL, token: token, content: "groups", kind: .group, trust: trust
         )
         async let devices = fetchTable(
-            serverURL: serverURL, token: token, content: "devices", kind: .device, acceptSelfSignedCerts: ssl
+            serverURL: serverURL, token: token, content: "devices", kind: .device, trust: trust
         )
         async let sensors = fetchTable(
-            serverURL: serverURL, token: token, content: "sensors", kind: .sensor, acceptSelfSignedCerts: ssl
+            serverURL: serverURL, token: token, content: "sensors", kind: .sensor, trust: trust
         )
 
         let filteredGroups = try await groups.filter { $0.parentId != nil }
@@ -158,7 +132,7 @@ enum PrtgClient {
 
     // MARK: - Test Connection
 
-    static func testConnection(serverURL: String, token: String, acceptSelfSignedCerts: Bool = true) async throws -> Bool {
+    static func testConnection(serverURL: String, token: String, trust: TLSTrust = .system) async throws -> Bool {
         let url = try buildURL(
             serverURL: serverURL,
             path: "/api/table.json",
@@ -170,14 +144,14 @@ enum PrtgClient {
             ]
         )
 
-        _ = try await performRequest(url: url, token: token, acceptSelfSignedCerts: acceptSelfSignedCerts)
+        _ = try await performRequest(url: url, token: token, trust: trust)
         return true
     }
 
     // MARK: - V1 Table Fetch
 
     private static func fetchTable(
-        serverURL: String, token: String, content: String, kind: ObjectKind, acceptSelfSignedCerts: Bool = true
+        serverURL: String, token: String, content: String, kind: ObjectKind, trust: TLSTrust = .system
     ) async throws -> [PrtgObject] {
         let columns: String
         switch kind {
@@ -198,7 +172,7 @@ enum PrtgClient {
             ]
         )
 
-        let data = try await performRequest(url: url, token: token, acceptSelfSignedCerts: acceptSelfSignedCerts)
+        let data = try await performRequest(url: url, token: token, trust: trust)
         return try decodeTable(data, kind: kind)
     }
 
@@ -277,18 +251,36 @@ enum PrtgClient {
         return url
     }
 
+    // MARK: - Certificate Probe
+
+    /// The fingerprint of the certificate the server presents, or nil for plain HTTP or an unreachable server.
+    static func serverCertificateFingerprint(serverURL: String) async -> String? {
+        guard let url = ServerAddress(serverURL)?.url(path: "/"), url.scheme == "https" else { return nil }
+        let delegate = TLSTrustDelegate(trust: .probe)
+        let session = makeSession()
+        defer { session.finishTasksAndInvalidate() }
+        _ = try? await session.data(for: URLRequest(url: url), delegate: delegate)
+        return delegate.observedFingerprint
+    }
+
     // MARK: - Request
 
-    static func performRequest(url: URL, token: String, acceptSelfSignedCerts: Bool = true) async throws -> Data {
+    static func performRequest(url: URL, token: String, trust: TLSTrust = .system) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let data: Data
         let response: URLResponse
 
+        let delegate = TLSTrustDelegate(trust: trust)
+        let session = makeSession()
+        defer { session.finishTasksAndInvalidate() }
         do {
-            (data, response) = try await session(acceptSelfSigned: acceptSelfSignedCerts).data(for: request)
+            (data, response) = try await session.data(for: request, delegate: delegate)
         } catch {
+            if let fingerprint = delegate.rejectedFingerprint {
+                throw PrtgClientError.untrustedCertificate(fingerprint: fingerprint, changed: { if case .pinned = trust { true } else { false } }())
+            }
             throw PrtgClientError.networkError(error)
         }
 

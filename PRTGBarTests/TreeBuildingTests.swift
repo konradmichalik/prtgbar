@@ -100,13 +100,11 @@ final class TreeBuildingTests: XCTestCase {
         let objects = [
             PrtgObject(
                 id: 1, name: "Probe", kind: .probedevice,
-                status: .up, message: nil, parent: nil,
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                status: .up, message: nil, parentId: nil, lastDown: nil
             ),
             PrtgObject(
                 id: 1, name: "Probe copy", kind: .probedevice,
-                status: .up, message: nil, parent: nil,
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                status: .up, message: nil, parentId: nil, lastDown: nil
             ),
         ]
 
