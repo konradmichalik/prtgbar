@@ -55,28 +55,15 @@ private struct V1Row: Decodable {
     let statusRaw: Int?
     let messageRaw: String?
     let parentid: Int?
-    let tags: String?
-    let activeRaw: Int?
-    let upsensRaw: Int?
-    let downsensRaw: Int?
-    let warnsensRaw: Int?
-    let pausedsensRaw: Int?
-    let unusualsensRaw: Int?
     let lastdownRaw: Double?
     let lastupRaw: Double?
     let downtimesinceRaw: Int?
     let lastvalue: String?
 
     enum CodingKeys: String, CodingKey {
-        case objid, name, parentid, tags, lastvalue
+        case objid, name, parentid, lastvalue
         case statusRaw = "status_raw"
         case messageRaw = "message_raw"
-        case activeRaw = "active_raw"
-        case upsensRaw = "upsens_raw"
-        case downsensRaw = "downsens_raw"
-        case warnsensRaw = "warnsens_raw"
-        case pausedsensRaw = "pausedsens_raw"
-        case unusualsensRaw = "unusualsens_raw"
         case lastdownRaw = "lastdown_raw"
         case lastupRaw = "lastup_raw"
         case downtimesinceRaw = "downtimesince_raw"
@@ -89,13 +76,6 @@ private struct V1Row: Decodable {
         statusRaw = try c.decodeIfPresent(Int.self, forKey: .statusRaw)
         messageRaw = try c.decodeIfPresent(String.self, forKey: .messageRaw)
         parentid = try c.decodeIfPresent(Int.self, forKey: .parentid)
-        tags = try c.decodeIfPresent(String.self, forKey: .tags)
-        activeRaw = try c.decodeIfPresent(Int.self, forKey: .activeRaw)
-        upsensRaw = try c.decodeIfPresent(Int.self, forKey: .upsensRaw)
-        downsensRaw = try c.decodeIfPresent(Int.self, forKey: .downsensRaw)
-        warnsensRaw = try c.decodeIfPresent(Int.self, forKey: .warnsensRaw)
-        pausedsensRaw = try c.decodeIfPresent(Int.self, forKey: .pausedsensRaw)
-        unusualsensRaw = try c.decodeIfPresent(Int.self, forKey: .unusualsensRaw)
         lastvalue = try? c.decodeIfPresent(String.self, forKey: .lastvalue)
         downtimesinceRaw = Self.decodeLenient(c, .downtimesinceRaw)
         lastdownRaw = Self.decodeLenient(c, .lastdownRaw)
@@ -171,7 +151,7 @@ enum PrtgClient {
             serverURL: serverURL, token: token, content: "sensors", kind: .sensor, acceptSelfSignedCerts: ssl
         )
 
-        let filteredGroups = try await groups.filter { $0.parent != nil }
+        let filteredGroups = try await groups.filter { $0.parentId != nil }
         return try await probes + filteredGroups + devices + sensors
     }
 
@@ -201,9 +181,9 @@ enum PrtgClient {
         let columns: String
         switch kind {
         case .sensor:
-            columns = "objid,name,status,message,parentid,tags,active,lastdown,lastup,downtimesince,lastvalue"
+            columns = "objid,name,status,message,parentid,lastdown,lastup,downtimesince,lastvalue"
         default:
-            columns = "objid,name,status,parentid,tags,active,upsens,downsens,warnsens,pausedsens,unusualsens"
+            columns = "objid,name,status,parentid"
         }
 
         let url = try buildURL(
@@ -235,26 +215,7 @@ enum PrtgClient {
     private static func mapV1Row(_ row: V1Row, kind: ObjectKind) -> PrtgObject {
         let status = mapV1Status(row.statusRaw)
 
-        let parent: ParentRef? = if let pid = row.parentid, pid > 0 {
-            ParentRef(id: pid, type: "", name: "")
-        } else {
-            nil
-        }
-
-        let tags: [String]? = row.tags?.split(separator: " ").map(String.init)
-        let active = row.activeRaw.map { $0 != 0 }
-
-        let summary: StatusSummary? = if kind != .sensor {
-            StatusSummary(
-                up: row.upsensRaw ?? 0,
-                down: row.downsensRaw ?? 0,
-                warning: row.warnsensRaw ?? 0,
-                paused: row.pausedsensRaw ?? 0,
-                unknown: row.unusualsensRaw ?? 0
-            )
-        } else {
-            nil
-        }
+        let parentId = row.parentid.flatMap { $0 > 0 ? $0 : nil }
 
         let lastDown = kind == .sensor ? problemSince(row, status: status) : nil
 
@@ -264,10 +225,7 @@ enum PrtgClient {
             kind: kind,
             status: status,
             message: row.messageRaw,
-            parent: parent,
-            tags: tags,
-            active: active,
-            sensorStatusSummary: summary,
+            parentId: parentId,
             lastDown: lastDown,
             lastValue: kind == .sensor ? row.lastvalue : nil,
             isAcknowledged: kind == .sensor && row.statusRaw == 13

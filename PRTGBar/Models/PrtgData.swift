@@ -57,18 +57,13 @@ enum SensorStatus: String, Codable, CaseIterable {
 
 // MARK: - Status Summary
 
-struct StatusSummary: Codable, Equatable {
+struct StatusSummary: Equatable {
     let up: Int
     let down: Int
     let warning: Int
     let paused: Int
     let unknown: Int
-    /// Counted from sensors only; the API summary keeps unusual sensors in `unknown`.
     var unusual = 0
-
-    enum CodingKeys: String, CodingKey {
-        case up, down, warning, paused, unknown
-    }
 
     var total: Int { up + down + warning + paused + unknown + unusual }
 }
@@ -82,47 +77,16 @@ enum ObjectKind: String, Codable {
     case sensor
 }
 
-struct ParentRef: Codable, Equatable {
-    let id: Int
-    let type: String
-    let name: String
-}
-
-struct PrtgObject: Codable, Identifiable, Equatable {
+struct PrtgObject: Identifiable, Equatable {
     let id: Int
     let name: String
     let kind: ObjectKind
     let status: SensorStatus?
     let message: String?
-    let parent: ParentRef?
-    let tags: [String]?
-    let active: Bool?
-    let sensorStatusSummary: StatusSummary?
+    let parentId: Int?
     let lastDown: Date?
     var lastValue: String?
     var isAcknowledged = false
-
-    enum CodingKeys: String, CodingKey {
-        case id, name, kind, status, message, parent, tags, active, lastDown, lastValue
-        case sensorStatusSummary = "sensor_status_summary"
-    }
-}
-
-struct PrtgObjectsResponse: Codable {
-    let items: [PrtgObject]
-
-    enum CodingKeys: String, CodingKey {
-        case items
-    }
-
-    init(from decoder: Decoder) throws {
-        // The API may return items at the top level as an array or inside an "items" key
-        if let container = try? decoder.container(keyedBy: CodingKeys.self) {
-            items = (try? container.decode([PrtgObject].self, forKey: .items)) ?? []
-        } else {
-            items = (try? decoder.singleValueContainer().decode([PrtgObject].self)) ?? []
-        }
-    }
 }
 
 // MARK: - Tree Node
@@ -265,7 +229,7 @@ enum TreeBuilder {
 
         for (index, obj) in objects.enumerated() {
             let node = nodes[index]
-            if let parentId = obj.parent?.id, let parentNode = nodeMap[parentId] {
+            if let parentId = obj.parentId, let parentNode = nodeMap[parentId] {
                 parentNode.children.append(node)
             } else {
                 roots.append(node)
