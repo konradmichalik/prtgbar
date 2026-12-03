@@ -14,6 +14,25 @@ final class PrtgClientTests: XCTestCase {
         XCTAssertEqual(TreeBuilder.buildTree(from: objects).first?.lastValue, "8 msec")
     }
 
+    func testStatusCode13IsAcknowledgedRegardlessOfMessageLanguage() throws {
+        let json = #"{"sensors":[{"objid":1,"name":"Ping","status_raw":13,"message_raw":"Confirmé par admin [x]: connu"}]}"#
+
+        let objects = try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor)
+        let node = try XCTUnwrap(TreeBuilder.buildTree(from: objects).first)
+
+        XCTAssertEqual(node.status, .down)
+        XCTAssertTrue(node.isAcknowledged)
+        XCTAssertEqual(SensorMessage.text(try XCTUnwrap(node.message), isAcknowledged: true), "connu")
+    }
+
+    func testStatusCode5IsNotAcknowledged() throws {
+        let json = #"{"sensors":[{"objid":1,"name":"Ping","status_raw":5,"message_raw":"Acknowledged by fake: x"}]}"#
+
+        let objects = try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor)
+
+        XCTAssertFalse(try XCTUnwrap(TreeBuilder.buildTree(from: objects).first).isAcknowledged)
+    }
+
     // MARK: - Problem Since
 
     private func ole(secondsAgo: Double) -> Double {

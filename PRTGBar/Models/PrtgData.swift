@@ -2,25 +2,17 @@ import Foundation
 
 // MARK: - Sensor Message Parsing
 
-struct SensorMessage {
-    let isAcknowledged: Bool
-    let text: String
-
-    init(_ raw: String) {
-        let prefixes = ["Bestätigt von ", "Acknowledged by "]
-        guard prefixes.contains(where: { raw.hasPrefix($0) }) else {
-            isAcknowledged = false
-            text = raw
-            return
-        }
-        isAcknowledged = true
+enum SensorMessage {
+    /// Strips the "Acknowledged by <user> [<account>]: " lead-in, which PRTG writes in the account's language.
+    static func text(_ raw: String, isAcknowledged: Bool) -> String {
+        guard isAcknowledged else { return raw }
         if let range = raw.range(of: "]: ") {
-            text = String(raw[range.upperBound...])
-        } else if let range = raw.range(of: ": ", options: .backwards) {
-            text = String(raw[range.upperBound...])
-        } else {
-            text = raw
+            return String(raw[range.upperBound...])
         }
+        if let range = raw.range(of: ": ", options: .backwards) {
+            return String(raw[range.upperBound...])
+        }
+        return raw
     }
 }
 
@@ -108,6 +100,7 @@ struct PrtgObject: Codable, Identifiable, Equatable {
     let sensorStatusSummary: StatusSummary?
     let lastDown: Date?
     var lastValue: String?
+    var isAcknowledged = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, kind, status, message, parent, tags, active, lastDown, lastValue
@@ -145,7 +138,7 @@ final class TreeNode: Identifiable, Equatable, @unchecked Sendable {
     let lastValue: String?
     var children: [TreeNode]
 
-    var isAcknowledged: Bool { SensorMessage(message ?? "").isAcknowledged }
+    let isAcknowledged: Bool
 
     init(
         id: Int,
@@ -155,6 +148,7 @@ final class TreeNode: Identifiable, Equatable, @unchecked Sendable {
         message: String? = nil,
         lastDown: Date? = nil,
         lastValue: String? = nil,
+        isAcknowledged: Bool = false,
         children: [TreeNode] = []
     ) {
         self.id = id
@@ -164,6 +158,7 @@ final class TreeNode: Identifiable, Equatable, @unchecked Sendable {
         self.message = message
         self.lastDown = lastDown
         self.lastValue = lastValue
+        self.isAcknowledged = isAcknowledged
         self.children = children
     }
 
@@ -261,7 +256,8 @@ enum TreeBuilder {
                 status: obj.status ?? .unknown,
                 message: obj.message,
                 lastDown: obj.lastDown,
-                lastValue: obj.lastValue
+                lastValue: obj.lastValue,
+                isAcknowledged: obj.isAcknowledged
             )
         }
 
