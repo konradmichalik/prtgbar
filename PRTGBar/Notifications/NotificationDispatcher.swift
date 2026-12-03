@@ -41,6 +41,33 @@ enum NotificationDispatcher {
         return content
     }
 
+    static func content(
+        for event: ConnectionWatch.Event, host: String, reason: String, soundEnabled: Bool
+    ) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.threadIdentifier = "connection"
+        switch event {
+        case .lost(let failures):
+            content.title = "PRTG not reachable"
+            content.body = "\(host) failed \(failures) checks in a row: \(reason)"
+            content.interruptionLevel = .active
+            if soundEnabled { content.sound = .default }
+        case .restored:
+            content.title = "PRTG reachable again"
+            content.body = host
+            content.interruptionLevel = .passive
+        }
+        return content
+    }
+
+    static func deliver(
+        connection event: ConnectionWatch.Event, host: String, reason: String, soundEnabled: Bool,
+        center: UNUserNotificationCenter = .current()
+    ) {
+        let content = content(for: event, host: host, reason: reason, soundEnabled: soundEnabled)
+        center.add(UNNotificationRequest(identifier: "connection-\(UUID())", content: content, trigger: nil))
+    }
+
     static func deliver(
         _ alerts: [Alert], soundEnabled: Bool, server: String, center: UNUserNotificationCenter = .current()
     ) {

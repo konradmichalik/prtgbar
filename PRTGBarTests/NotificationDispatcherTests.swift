@@ -60,4 +60,20 @@ final class NotificationDispatcherTests: XCTestCase {
         let content = NotificationDispatcher.content(for: alert(.recovery), soundEnabled: true, server: "")
         XCTAssertEqual(content.categoryIdentifier, "")
     }
+
+    func testConnectionLostIsActiveAndNamesHostAndReason() {
+        let content = NotificationDispatcher.content(
+            for: .lost(failures: 2), host: "prtg.example.com", reason: "timed out", soundEnabled: true)
+        XCTAssertEqual(content.interruptionLevel, .active)
+        XCTAssertNotNil(content.sound)
+        XCTAssertTrue(content.body.contains("prtg.example.com"))
+        XCTAssertTrue(content.body.contains("timed out"))
+    }
+
+    func testConnectionRestoredIsPassiveWithoutSound() {
+        let content = NotificationDispatcher.content(
+            for: .restored, host: "prtg.example.com", reason: "", soundEnabled: true)
+        XCTAssertEqual(content.interruptionLevel, .passive)
+        XCTAssertNil(content.sound)
+    }
 }
