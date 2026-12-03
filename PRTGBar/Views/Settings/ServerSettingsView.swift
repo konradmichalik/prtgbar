@@ -14,17 +14,9 @@ struct ServerSettingsView: View {
         Form {
             Section("Server") {
                 TextField("Server URL", text: $serverURL, prompt: Text("prtg.example.com"))
-                    .onChange(of: serverURL) { _, newValue in
-                        guard newValue != appState.serverURL else { return }
-                        appState.serverURL = newValue
-                        appState.credentialsDidChange()
-                    }
+                    .onSubmit(applyChanges)
                 SecureField("API Key", text: $apiKey, prompt: Text("API token from PRTG"))
-                    .onChange(of: apiKey) { _, newValue in
-                        guard newValue != appState.apiKey else { return }
-                        appState.apiKey = newValue
-                        appState.credentialsDidChange()
-                    }
+                    .onSubmit(applyChanges)
                 testRow
                 if connectionStatus == .failed, let error = appState.lastError {
                     Text(error).font(.caption).foregroundStyle(.red)
@@ -50,6 +42,15 @@ struct ServerSettingsView: View {
             serverURL = appState.serverURL
             apiKey = appState.apiKey
         }
+        .onDisappear(perform: applyChanges)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in applyChanges() }
+        .onChange(of: serverURL) { _, _ in connectionStatus = .idle }
+        .onChange(of: apiKey) { _, _ in connectionStatus = .idle }
+    }
+
+    private func applyChanges() {
+        guard serverURL != appState.serverURL || apiKey != appState.apiKey else { return }
+        appState.applyCredentials(serverURL: serverURL, apiKey: apiKey)
     }
 
     private var testRow: some View {
@@ -80,11 +81,13 @@ struct ServerSettingsView: View {
 
     private func testConnection() {
         connectionStatus = .testing
+        let (testedURL, testedKey) = (serverURL, apiKey)
         Task {
-            let success = await appState.testConnection()
+            let success = await appState.testConnection(serverURL: testedURL, apiKey: testedKey)
+            guard testedURL == serverURL, testedKey == apiKey else { return }
             connectionStatus = success ? .success : .failed
             if success {
-                appState.startPolling()
+                appState.applyCredentials(serverURL: testedURL, apiKey: testedKey)
             }
         }
     }

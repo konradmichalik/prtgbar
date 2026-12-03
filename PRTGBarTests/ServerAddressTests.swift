@@ -38,6 +38,12 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(ServerAddress("prtg.example.com")?.key, ServerAddress("https://PRTG.example.com/")?.key)
     }
 
+    func testCosmeticEditsAreTheSameServer() {
+        XCTAssertTrue(ServerAddress.areSame("prtg.example.com", "https://prtg.example.com/"))
+        XCTAssertFalse(ServerAddress.areSame("prtg.example.com", "prtg.example.org"))
+        XCTAssertFalse(ServerAddress.areSame("prtg.example.com", ""))
+    }
+
     func testBuildURLKeepsHostAndPortOfSchemeLessAddress() throws {
         let url = try PrtgClient.buildURL(serverURL: "prtg.example.com:8443", path: "/api/table.json", token: "t")
         XCTAssertEqual(url.scheme, "https")

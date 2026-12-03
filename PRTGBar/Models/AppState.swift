@@ -90,8 +90,6 @@ final class AppState: ObservableObject {
     // MARK: - Polling
 
     private var timerCancellable: AnyCancellable?
-    /// Set while a credential edit waits for its debounce; refreshes are skipped meanwhile.
-    private var credentialsRestart: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var snoozeEndTask: Task<Void, Never>?
     private var activeServerURL: String?
@@ -124,7 +122,7 @@ final class AppState: ObservableObject {
     /// Alert state, problem times and history are keyed by object id, and another server reuses those ids.
     private func resetIfServerChanged() {
         defer { activeServerURL = serverURL }
-        guard let activeServerURL, activeServerURL != serverURL else { return }
+        guard let activeServerURL, !ServerAddress.areSame(activeServerURL, serverURL) else { return }
         serverGeneration += 1
         refreshTask = nil
         activity.isRefreshing = false
@@ -137,20 +135,21 @@ final class AppState: ObservableObject {
         lastError = nil
     }
 
-    /// Settings store every keystroke, so polling restarts once typing pauses instead of per character.
-    func credentialsDidChange() {
-        stopPolling()
-        credentialsRestart?.cancel()
-        credentialsRestart = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            self?.credentialsRestart = nil
-            self?.startPolling()
+    /// Called once the user commits the Server tab, never per keystroke, so no half-typed host receives the token.
+    func applyCredentials(serverURL: String, apiKey: String) {
+        if serverURL != self.serverURL { self.serverURL = serverURL }
+        if apiKey != self.apiKey {
+            self.apiKey = apiKey
+            // A fetch still running with the old key must not answer for the new one.
+            serverGeneration += 1
+            refreshTask = nil
+            activity.isRefreshing = false
         }
+        startPolling()
     }
 
     func refresh() async {
-        guard !DemoData.isEnabled, credentialsRestart == nil, !serverURL.isEmpty, !apiKey.isEmpty else { return }
+        guard !DemoData.isEnabled, !serverURL.isEmpty, !apiKey.isEmpty else { return }
         // One fetch at a time, so an older response can never reach AlertEngine after a newer one.
         if let running = refreshTask { return await running.value }
         let task = Task { await fetchAndApply() }
@@ -200,9 +199,9 @@ final class AppState: ObservableObject {
         }
     }
 
-    func testConnection() async -> Bool {
+    func testConnection(serverURL: String, apiKey: String) async -> Bool {
         do {
-            return try await Task.detached { [serverURL, apiKey, acceptSelfSignedCerts] in
+            return try await Task.detached { [acceptSelfSignedCerts] in
                 try await PrtgClient.testConnection(
                     serverURL: serverURL, token: apiKey, acceptSelfSignedCerts: acceptSelfSignedCerts
                 )
