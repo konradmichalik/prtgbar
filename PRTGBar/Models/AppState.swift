@@ -91,6 +91,7 @@ final class AppState: ObservableObject {
     /// Bumped on a server change so a fetch still running for the old server is discarded.
     private var serverGeneration = 0
     private var alertEngine = AlertEngine()
+    var connectionWatch = ConnectionWatch()
     private(set) var problemTimestamps: [Int: Date] = [:]
 
     func startPolling() {
@@ -122,6 +123,7 @@ final class AppState: ObservableObject {
         refreshTask = nil
         activity.isRefreshing = false
         alertEngine = AlertEngine()
+        connectionWatch = ConnectionWatch()
         problemTimestamps = [:]
         history.removeAll()
         history.saveIfNeeded(now: Date())
@@ -175,10 +177,16 @@ final class AppState: ObservableObject {
             }.value
             guard generation == serverGeneration else { return }
             apply(objects)
+            connectionSucceeded()
         } catch {
             guard generation == serverGeneration else { return }
             lastError = error.localizedDescription
             noteCertificateError(error)
+            if case PrtgClientError.networkError = error {
+                connectionFailed(error.localizedDescription)
+            } else {
+                connectionSucceeded()
+            }
         }
 
         updateMenuModel()
@@ -279,7 +287,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func activeSnoozeEnd(now: Date) -> Date? {
+    func activeSnoozeEnd(now: Date) -> Date? {
         let end = Date(timeIntervalSince1970: snoozedUntil)
         return snoozedUntil > 0 && end > now ? end : nil
     }

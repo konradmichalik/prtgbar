@@ -161,11 +161,11 @@ extension MenuBuilder.Context {
             id: node.id,
             name: node.name,
             status: node.status,
-            message: node.message.map { SensorMessage($0).text },
+            message: node.message.map { SensorMessage.text($0, isAcknowledged: node.isAcknowledged) },
             deviceName: "",
             breadcrumb: "",
             since: node.lastDown,
-            isAcknowledged: false,
+            isAcknowledged: node.isAcknowledged,
             lastValue: node.lastValue
         )
     }

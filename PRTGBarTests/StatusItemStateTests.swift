@@ -21,7 +21,7 @@ final class StatusItemStateTests: XCTestCase {
         let sensors = [
             TreeNode(id: 1, name: "a", kind: .sensor, status: .down),
             TreeNode(id: 2, name: "b", kind: .sensor, status: .partialdown),
-            TreeNode(id: 3, name: "c", kind: .sensor, status: .down, message: "Acknowledged by admin: ok"),
+            TreeNode(id: 3, name: "c", kind: .sensor, status: .down, message: "Acknowledged by admin: ok", isAcknowledged: true),
             TreeNode(id: 4, name: "d", kind: .sensor, status: .warning),
         ]
         let model = makeModel(roots: [TreeNode(id: 10, name: "dev", kind: .device, status: .down, children: sensors)])
@@ -46,9 +46,24 @@ final class StatusItemStateTests: XCTestCase {
         let model = makeModel(roots: [device(statuses: [.down, .up])], snoozedUntil: Date().addingTimeInterval(600))
 
         XCTAssertEqual(StatusItemState.make(model: model, showCount: true, showWarningIndicator: false),
-                       .snoozed(downCount: 1))
+                       .snoozed(isDown: true, count: 1))
         XCTAssertEqual(StatusItemState.make(model: model, showCount: false, showWarningIndicator: false),
-                       .snoozed(downCount: 0))
+                       .snoozed(isDown: true, count: 0))
+    }
+
+    func testSnoozedWithNothingDownShowsOkGauge() {
+        let model = makeModel(roots: [device(statuses: [.up])], snoozedUntil: Date().addingTimeInterval(600))
+
+        XCTAssertEqual(StatusItemState.make(model: model, showCount: true, showWarningIndicator: false),
+                       .snoozed(isDown: false, count: 0))
+    }
+
+    func testSnoozedWithHiddenCountStillShowsDownGauge() {
+        let model = makeModel(roots: [device(statuses: [.down])], snoozedUntil: Date().addingTimeInterval(600))
+        let state = StatusItemState.make(model: model, showCount: false, showWarningIndicator: false)
+
+        XCTAssertEqual(state.gaugeLevel, .down)
+        XCTAssertEqual(state.countText, "")
     }
 
     func testCountText() {
@@ -56,12 +71,12 @@ final class StatusItemStateTests: XCTestCase {
         XCTAssertEqual(StatusItemState.down(3).countText, "3")
         XCTAssertEqual(StatusItemState.down(0).countText, "")
         XCTAssertEqual(StatusItemState.warningsOnly(4).countText, "4")
-        XCTAssertEqual(StatusItemState.snoozed(downCount: 2).countText, "2")
+        XCTAssertEqual(StatusItemState.snoozed(isDown: true, count: 2).countText, "2")
         XCTAssertEqual(StatusItemState.unreachable.countText, "")
     }
 
     func testOnlySnoozeKeepsABadge() {
-        XCTAssertEqual(StatusItemState.snoozed(downCount: 1).badgeSymbol, "bell.slash")
+        XCTAssertEqual(StatusItemState.snoozed(isDown: true, count: 1).badgeSymbol, "bell.slash")
         for state in [StatusItemState.allUp, .warningsOnly(0), .warningsOnly(3), .down(0), .down(2), .unreachable] {
             XCTAssertNil(state.badgeSymbol, "\(state): the gauge itself shows the state")
         }
@@ -72,8 +87,8 @@ final class StatusItemStateTests: XCTestCase {
         XCTAssertEqual(StatusItemState.unreachable.gaugeLevel, .ok)
         XCTAssertEqual(StatusItemState.warningsOnly(0).gaugeLevel, .warning)
         XCTAssertEqual(StatusItemState.down(0).gaugeLevel, .down, "a hidden count still turns the gauge to down")
-        XCTAssertEqual(StatusItemState.snoozed(downCount: 2).gaugeLevel, .down)
-        XCTAssertEqual(StatusItemState.snoozed(downCount: 0).gaugeLevel, .ok)
+        XCTAssertEqual(StatusItemState.snoozed(isDown: true, count: 2).gaugeLevel, .down)
+        XCTAssertEqual(StatusItemState.snoozed(isDown: false, count: 0).gaugeLevel, .ok)
     }
 
     func testSummaryGaugeLevel() {

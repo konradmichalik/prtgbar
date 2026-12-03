@@ -52,8 +52,7 @@ final class MenuModelTests: XCTestCase {
     }
 
     func testTreeNodeAcknowledged() {
-        XCTAssertTrue(TreeNode(id: 1, name: "s", kind: .sensor, status: .down,
-                               message: "Acknowledged by admin [x]: known").isAcknowledged)
+        XCTAssertTrue(TreeNode(id: 1, name: "s", kind: .sensor, status: .down, isAcknowledged: true).isAcknowledged)
         XCTAssertFalse(TreeNode(id: 2, name: "s", kind: .sensor, status: .down, message: "Timeout").isAcknowledged)
         XCTAssertFalse(TreeNode(id: 3, name: "s", kind: .sensor, status: .down).isAcknowledged)
     }
@@ -74,7 +73,7 @@ final class MenuModelTests: XCTestCase {
         let sensors = [
             TreeNode(id: 1, name: "a", kind: .sensor, status: .up),
             TreeNode(id: 2, name: "b", kind: .sensor, status: .down),
-            TreeNode(id: 3, name: "c", kind: .sensor, status: .down, message: "Acknowledged by admin: ok"),
+            TreeNode(id: 3, name: "c", kind: .sensor, status: .down, message: "Acknowledged by admin: ok", isAcknowledged: true),
             TreeNode(id: 4, name: "d", kind: .sensor, status: .unusual),
             TreeNode(id: 5, name: "e", kind: .sensor, status: .paused),
         ]

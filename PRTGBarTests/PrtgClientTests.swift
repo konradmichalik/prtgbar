@@ -14,6 +14,33 @@ final class PrtgClientTests: XCTestCase {
         XCTAssertEqual(TreeBuilder.buildTree(from: objects).first?.lastValue, "8 msec")
     }
 
+    func testStatusCode13IsAcknowledgedRegardlessOfMessageLanguage() throws {
+        let json = #"{"sensors":[{"objid":1,"name":"Ping","status_raw":13,"message_raw":"Confirmé par admin [x]: connu"}]}"#
+
+        let objects = try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor)
+        let node = try XCTUnwrap(TreeBuilder.buildTree(from: objects).first)
+
+        XCTAssertEqual(node.status, .down)
+        XCTAssertTrue(node.isAcknowledged)
+        XCTAssertEqual(SensorMessage.text(try XCTUnwrap(node.message), isAcknowledged: true), "connu")
+    }
+
+    func testStatusCode5IsNotAcknowledged() throws {
+        let json = #"{"sensors":[{"objid":1,"name":"Ping","status_raw":5,"message_raw":"Acknowledged by fake: x"}]}"#
+
+        let objects = try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor)
+
+        XCTAssertFalse(try XCTUnwrap(TreeBuilder.buildTree(from: objects).first).isAcknowledged)
+    }
+
+    func testParentIdIsNilForMissingOrZeroParent() throws {
+        let json = #"{"groups":[{"objid":1,"name":"Root","parentid":0},{"objid":2,"name":"A"},{"objid":3,"name":"B","parentid":7}]}"#
+
+        let objects = try PrtgClient.decodeTable(Data(json.utf8), kind: .group)
+
+        XCTAssertEqual(objects.map(\.parentId), [nil, nil, 7])
+    }
+
     // MARK: - Problem Since
 
     private func ole(secondsAgo: Double) -> Double {
@@ -66,70 +93,6 @@ final class PrtgClientTests: XCTestCase {
         XCTAssertEqual(Date().timeIntervalSince(since), 3_600, accuracy: 5)
     }
 
-    func testDecodePrtgObject() throws {
-        let json = """
-        {
-            "id": 3074,
-            "name": "Ping",
-            "kind": "sensor",
-            "status": "up",
-            "message": "24 ms",
-            "parent": {
-                "id": 1001,
-                "type": "device",
-                "name": "Server-01"
-            },
-            "tags": ["ping", "network"],
-            "active": true
-        }
-        """.data(using: .utf8)!
-
-        let object = try JSONDecoder().decode(PrtgObject.self, from: json)
-
-        XCTAssertEqual(object.id, 3074)
-        XCTAssertEqual(object.name, "Ping")
-        XCTAssertEqual(object.kind, .sensor)
-        XCTAssertEqual(object.status, .up)
-        XCTAssertEqual(object.message, "24 ms")
-        XCTAssertEqual(object.parent?.id, 1001)
-        XCTAssertEqual(object.parent?.name, "Server-01")
-        XCTAssertEqual(object.tags, ["ping", "network"])
-        XCTAssertEqual(object.active, true)
-    }
-
-    func testDecodeObjectWithStatusSummary() throws {
-        let json = """
-        {
-            "id": 1001,
-            "name": "Server-01",
-            "kind": "device",
-            "status": "up",
-            "parent": {
-                "id": 10,
-                "type": "group",
-                "name": "Servers"
-            },
-            "sensor_status_summary": {
-                "up": 12,
-                "down": 1,
-                "warning": 2,
-                "paused": 3,
-                "unknown": 0
-            }
-        }
-        """.data(using: .utf8)!
-
-        let object = try JSONDecoder().decode(PrtgObject.self, from: json)
-
-        XCTAssertNotNil(object.sensorStatusSummary)
-        XCTAssertEqual(object.sensorStatusSummary?.up, 12)
-        XCTAssertEqual(object.sensorStatusSummary?.down, 1)
-        XCTAssertEqual(object.sensorStatusSummary?.warning, 2)
-        XCTAssertEqual(object.sensorStatusSummary?.paused, 3)
-        XCTAssertEqual(object.sensorStatusSummary?.unknown, 0)
-        XCTAssertEqual(object.sensorStatusSummary?.total, 18)
-    }
-
     func testDecodeSensorStatus() throws {
         let statuses: [(String, SensorStatus)] = [
             ("\"up\"", .up),
@@ -145,54 +108,6 @@ final class PrtgClientTests: XCTestCase {
             let decoded = try JSONDecoder().decode(SensorStatus.self, from: json.data(using: .utf8)!)
             XCTAssertEqual(decoded, expected, "Failed for \(json)")
         }
-    }
-
-    func testDecodeObjectsResponse() throws {
-        let json = """
-        {
-            "items": [
-                {
-                    "id": 1,
-                    "name": "Probe",
-                    "kind": "probedevice",
-                    "status": "up"
-                },
-                {
-                    "id": 2,
-                    "name": "Ping",
-                    "kind": "sensor",
-                    "status": "down",
-                    "parent": {
-                        "id": 1,
-                        "type": "probedevice",
-                        "name": "Probe"
-                    }
-                }
-            ]
-        }
-        """.data(using: .utf8)!
-
-        let response = try JSONDecoder().decode(PrtgObjectsResponse.self, from: json)
-        XCTAssertEqual(response.items.count, 2)
-        XCTAssertEqual(response.items[0].kind, .probedevice)
-        XCTAssertEqual(response.items[1].status, .down)
-    }
-
-    func testDecodeObjectWithMinimalFields() throws {
-        let json = """
-        {
-            "id": 99,
-            "name": "Minimal",
-            "kind": "group"
-        }
-        """.data(using: .utf8)!
-
-        let object = try JSONDecoder().decode(PrtgObject.self, from: json)
-        XCTAssertEqual(object.id, 99)
-        XCTAssertNil(object.status)
-        XCTAssertNil(object.message)
-        XCTAssertNil(object.parent)
-        XCTAssertNil(object.sensorStatusSummary)
     }
 
     // MARK: - Status Properties
@@ -315,5 +230,20 @@ final class PrtgClientTests: XCTestCase {
             PrtgClientError.serverMessage(400, "Sorry, not allowed.").errorDescription,
             "Server returned error 400: Sorry, not allowed."
         )
+    }
+
+    func testDecodeTableThrowsOnMalformedRow() {
+        let json = #"{"sensors":[{"objid":1,"name":"Ping"},{"objid":"x","name":"Bad"}]}"#
+        XCTAssertThrowsError(try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor))
+    }
+
+    func testDecodeTableThrowsWithoutKnownKey() {
+        let json = #"{"treesize":0}"#
+        XCTAssertThrowsError(try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor))
+    }
+
+    func testDecodeTableAcceptsEmptyTable() throws {
+        let json = #"{"sensors":[]}"#
+        XCTAssertTrue(try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor).isEmpty)
     }
 }

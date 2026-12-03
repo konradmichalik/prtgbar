@@ -2,25 +2,17 @@ import Foundation
 
 // MARK: - Sensor Message Parsing
 
-struct SensorMessage {
-    let isAcknowledged: Bool
-    let text: String
-
-    init(_ raw: String) {
-        let prefixes = ["Bestätigt von ", "Acknowledged by "]
-        guard prefixes.contains(where: { raw.hasPrefix($0) }) else {
-            isAcknowledged = false
-            text = raw
-            return
-        }
-        isAcknowledged = true
+enum SensorMessage {
+    /// Strips the "Acknowledged by <user> [<account>]: " lead-in, which PRTG writes in the account's language.
+    static func text(_ raw: String, isAcknowledged: Bool) -> String {
+        guard isAcknowledged else { return raw }
         if let range = raw.range(of: "]: ") {
-            text = String(raw[range.upperBound...])
-        } else if let range = raw.range(of: ": ", options: .backwards) {
-            text = String(raw[range.upperBound...])
-        } else {
-            text = raw
+            return String(raw[range.upperBound...])
         }
+        if let range = raw.range(of: ": ", options: .backwards) {
+            return String(raw[range.upperBound...])
+        }
+        return raw
     }
 }
 
@@ -65,18 +57,13 @@ enum SensorStatus: String, Codable, CaseIterable {
 
 // MARK: - Status Summary
 
-struct StatusSummary: Codable, Equatable {
+struct StatusSummary: Equatable {
     let up: Int
     let down: Int
     let warning: Int
     let paused: Int
     let unknown: Int
-    /// Counted from sensors only; the API summary keeps unusual sensors in `unknown`.
     var unusual = 0
-
-    enum CodingKeys: String, CodingKey {
-        case up, down, warning, paused, unknown
-    }
 
     var total: Int { up + down + warning + paused + unknown + unusual }
 }
@@ -90,46 +77,16 @@ enum ObjectKind: String, Codable {
     case sensor
 }
 
-struct ParentRef: Codable, Equatable {
-    let id: Int
-    let type: String
-    let name: String
-}
-
-struct PrtgObject: Codable, Identifiable, Equatable {
+struct PrtgObject: Identifiable, Equatable {
     let id: Int
     let name: String
     let kind: ObjectKind
     let status: SensorStatus?
     let message: String?
-    let parent: ParentRef?
-    let tags: [String]?
-    let active: Bool?
-    let sensorStatusSummary: StatusSummary?
+    let parentId: Int?
     let lastDown: Date?
     var lastValue: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id, name, kind, status, message, parent, tags, active, lastDown, lastValue
-        case sensorStatusSummary = "sensor_status_summary"
-    }
-}
-
-struct PrtgObjectsResponse: Codable {
-    let items: [PrtgObject]
-
-    enum CodingKeys: String, CodingKey {
-        case items
-    }
-
-    init(from decoder: Decoder) throws {
-        // The API may return items at the top level as an array or inside an "items" key
-        if let container = try? decoder.container(keyedBy: CodingKeys.self) {
-            items = (try? container.decode([PrtgObject].self, forKey: .items)) ?? []
-        } else {
-            items = (try? decoder.singleValueContainer().decode([PrtgObject].self)) ?? []
-        }
-    }
+    var isAcknowledged = false
 }
 
 // MARK: - Tree Node
@@ -145,7 +102,7 @@ final class TreeNode: Identifiable, Equatable, @unchecked Sendable {
     let lastValue: String?
     var children: [TreeNode]
 
-    var isAcknowledged: Bool { SensorMessage(message ?? "").isAcknowledged }
+    let isAcknowledged: Bool
 
     init(
         id: Int,
@@ -155,6 +112,7 @@ final class TreeNode: Identifiable, Equatable, @unchecked Sendable {
         message: String? = nil,
         lastDown: Date? = nil,
         lastValue: String? = nil,
+        isAcknowledged: Bool = false,
         children: [TreeNode] = []
     ) {
         self.id = id
@@ -164,6 +122,7 @@ final class TreeNode: Identifiable, Equatable, @unchecked Sendable {
         self.message = message
         self.lastDown = lastDown
         self.lastValue = lastValue
+        self.isAcknowledged = isAcknowledged
         self.children = children
     }
 
@@ -251,6 +210,8 @@ struct ProblemItem: Identifiable {
 
 enum TreeBuilder {
     static func buildTree(from objects: [PrtgObject]) -> [TreeNode] {
+        var seenIds = Set<Int>()
+        let objects = objects.filter { seenIds.insert($0.id).inserted }
         let nodes = objects.map { obj in
             TreeNode(
                 id: obj.id,
@@ -259,7 +220,8 @@ enum TreeBuilder {
                 status: obj.status ?? .unknown,
                 message: obj.message,
                 lastDown: obj.lastDown,
-                lastValue: obj.lastValue
+                lastValue: obj.lastValue,
+                isAcknowledged: obj.isAcknowledged
             )
         }
 
@@ -269,7 +231,7 @@ enum TreeBuilder {
 
         for (index, obj) in objects.enumerated() {
             let node = nodes[index]
-            if let parentId = obj.parent?.id, let parentNode = nodeMap[parentId] {
+            if let parentId = obj.parentId, let parentNode = nodeMap[parentId] {
                 parentNode.children.append(node)
             } else {
                 roots.append(node)

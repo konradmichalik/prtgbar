@@ -78,7 +78,8 @@ enum DemoData {
                 TreeNode(
                     id: 401, name: "MySQL Connections", kind: .sensor, status: .down,
                     message: "Acknowledged by admin [K.Michalik]: Maintenance window until 2026-03-12",
-                    lastDown: Date(timeIntervalSinceNow: -172_800)
+                    lastDown: Date(timeIntervalSinceNow: -172_800),
+                    isAcknowledged: true
                 ),
                 TreeNode(id: 402, name: "Disk Free", kind: .sensor, status: .up),
             ]),
@@ -171,7 +172,8 @@ enum DemoData {
             TreeNode(
                 id: 301, name: "EC2 Health Check", kind: .sensor, status: .down,
                 message: "Acknowledged by admin [K.Michalik]: Maintenance window until 2026-03-12",
-                lastDown: Date(timeIntervalSinceNow: -172_800)
+                lastDown: Date(timeIntervalSinceNow: -172_800),
+                isAcknowledged: true
             ),
             TreeNode(id: 302, name: "CloudWatch CPU", kind: .sensor, status: .up),
             TreeNode(id: 303, name: "S3 Bucket Size", kind: .sensor, status: .up),

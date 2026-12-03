@@ -6,7 +6,8 @@ final class ProblemListTests: XCTestCase {
     // MARK: - Helpers
 
     private func sensor(_ id: Int, _ status: SensorStatus, name: String? = nil, message: String? = nil, lastDown: Date? = nil) -> TreeNode {
-        TreeNode(id: id, name: name ?? "Sensor \(id)", kind: .sensor, status: status, message: message, lastDown: lastDown)
+        TreeNode(id: id, name: name ?? "Sensor \(id)", kind: .sensor, status: status, message: message, lastDown: lastDown,
+                 isAcknowledged: message?.hasPrefix("Acknowledged by") == true)
     }
 
     private func tree(_ devices: [TreeNode]) -> [TreeNode] {

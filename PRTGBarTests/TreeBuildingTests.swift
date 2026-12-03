@@ -7,32 +7,32 @@ final class TreeBuildingTests: XCTestCase {
         let objects = [
             PrtgObject(
                 id: 1, name: "Hosted Probe", kind: .probedevice,
-                status: .up, message: nil, parent: nil,
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                status: .up, message: nil, parentId: nil,
+                lastDown: nil
             ),
             PrtgObject(
                 id: 10, name: "Team A-Team", kind: .group,
                 status: .up, message: nil,
-                parent: ParentRef(id: 1, type: "probedevice", name: "Hosted Probe"),
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                parentId: 1,
+                lastDown: nil
             ),
             PrtgObject(
                 id: 100, name: "Webserver", kind: .device,
                 status: .up, message: nil,
-                parent: ParentRef(id: 10, type: "group", name: "Team A-Team"),
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                parentId: 10,
+                lastDown: nil
             ),
             PrtgObject(
                 id: 1000, name: "Ping", kind: .sensor,
                 status: .up, message: "24 ms",
-                parent: ParentRef(id: 100, type: "device", name: "Webserver"),
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                parentId: 100,
+                lastDown: nil
             ),
             PrtgObject(
                 id: 1001, name: "HTTP", kind: .sensor,
                 status: .warning, message: "1,379 ms",
-                parent: ParentRef(id: 100, type: "device", name: "Webserver"),
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                parentId: 100,
+                lastDown: nil
             ),
         ]
 
@@ -64,26 +64,26 @@ final class TreeBuildingTests: XCTestCase {
         let objects = [
             PrtgObject(
                 id: 1, name: "Probe", kind: .probedevice,
-                status: .up, message: nil, parent: nil,
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                status: .up, message: nil, parentId: nil,
+                lastDown: nil
             ),
             PrtgObject(
                 id: 10, name: "Zebra Sensor", kind: .sensor,
                 status: .up, message: nil,
-                parent: ParentRef(id: 1, type: "probedevice", name: "Probe"),
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                parentId: 1,
+                lastDown: nil
             ),
             PrtgObject(
                 id: 11, name: "Alpha Group", kind: .group,
                 status: .up, message: nil,
-                parent: ParentRef(id: 1, type: "probedevice", name: "Probe"),
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                parentId: 1,
+                lastDown: nil
             ),
             PrtgObject(
                 id: 12, name: "Alpha Device", kind: .device,
                 status: .up, message: nil,
-                parent: ParentRef(id: 1, type: "probedevice", name: "Probe"),
-                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+                parentId: 1,
+                lastDown: nil
             ),
         ]
 
@@ -94,5 +94,22 @@ final class TreeBuildingTests: XCTestCase {
         XCTAssertEqual(children[0].kind, .group)
         XCTAssertEqual(children[1].kind, .device)
         XCTAssertEqual(children[2].kind, .sensor)
+    }
+
+    func testBuildTreeIgnoresRepeatedObjectIds() {
+        let objects = [
+            PrtgObject(
+                id: 1, name: "Probe", kind: .probedevice,
+                status: .up, message: nil, parentId: nil, lastDown: nil
+            ),
+            PrtgObject(
+                id: 1, name: "Probe copy", kind: .probedevice,
+                status: .up, message: nil, parentId: nil, lastDown: nil
+            ),
+        ]
+
+        let tree = TreeBuilder.buildTree(from: objects)
+
+        XCTAssertEqual(tree.map(\.name), ["Probe"])
     }
 }
