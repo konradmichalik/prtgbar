@@ -8,14 +8,14 @@ extension PrtgClient {
 
     static func acknowledgeAlarm(
         objectIds: [Int], message: String?,
-        serverURL: String, token: String, acceptSelfSignedCerts: Bool = true
+        serverURL: String, token: String, trust: TLSTrust = .system
     ) async throws {
         var results: [Result<Void, PrtgClientError>] = []
         for id in objectIds {
             do {
                 try await perform(
                     .acknowledge(id: id, message: message),
-                    serverURL: serverURL, token: token, acceptSelfSignedCerts: acceptSelfSignedCerts
+                    serverURL: serverURL, token: token, trust: trust
                 )
                 results.append(.success(()))
             } catch let error as PrtgClientError {
@@ -44,11 +44,11 @@ extension PrtgClient {
 
     static func pauseObject(
         objectId: Int, minutes: Int?,
-        serverURL: String, token: String, acceptSelfSignedCerts: Bool = true
+        serverURL: String, token: String, trust: TLSTrust = .system
     ) async throws {
         try await perform(
             .pause(id: objectId, minutes: minutes),
-            serverURL: serverURL, token: token, acceptSelfSignedCerts: acceptSelfSignedCerts
+            serverURL: serverURL, token: token, trust: trust
         )
     }
 
@@ -80,11 +80,11 @@ extension PrtgClient {
     }
 
     private static func perform(
-        _ action: WriteAction, serverURL: String, token: String, acceptSelfSignedCerts: Bool
+        _ action: WriteAction, serverURL: String, token: String, trust: TLSTrust
     ) async throws {
         let url = try writeActionURL(action, serverURL: serverURL, token: token)
         do {
-            _ = try await performRequest(url: url, token: token, acceptSelfSignedCerts: acceptSelfSignedCerts)
+            _ = try await performRequest(url: url, token: token, trust: trust)
         } catch let error as PrtgClientError {
             throw mapWriteError(error)
         }

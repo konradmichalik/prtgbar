@@ -16,6 +16,8 @@ final class AppState: ObservableObject {
 
     @Published var treeNodes: [TreeNode] = []
     @Published var lastError: String?
+    /// Fingerprint of the certificate the last connection test rejected, offered to the user for review.
+    @Published var untrustedFingerprint: String?
     @Published var actionError: String?
     @Published var lastUpdated: Date?
     @Published private(set) var menuModel = MenuModel.make(MenuModel.Input())
@@ -31,7 +33,8 @@ final class AppState: ObservableObject {
     @AppStorage("notifyOnDown") var notifyOnDown = true
     @AppStorage("notifyOnWarning") var notifyOnWarning = false
     @AppStorage("showBadgeCount") var showBadgeCount = true
-    @AppStorage("acceptSelfSignedCerts") var acceptSelfSignedCerts = true
+    @AppStorage("acceptSelfSignedCerts") var acceptSelfSignedCerts = false
+    @AppStorage("pinnedCertificate") var pinnedCertificate = ""
     @AppStorage("showWarningIndicator") var showWarningIndicator = false
     @AppStorage("problemSort") var problemSort = ProblemSort.newestFirst.rawValue
     @AppStorage("projectLevel") var projectLevel = 1
@@ -129,6 +132,10 @@ final class AppState: ObservableObject {
 
     /// Called once the user commits the Server tab, never per keystroke, so no half-typed host receives the token.
     func applyCredentials(serverURL: String, apiKey: String) {
+        if !ServerAddress.areSame(serverURL, self.serverURL) {
+            pinnedCertificate = ""
+            untrustedFingerprint = nil
+        }
         if serverURL != self.serverURL { self.serverURL = serverURL }
         if apiKey != self.apiKey || keychainError != nil {
             self.apiKey = apiKey
@@ -159,9 +166,11 @@ final class AppState: ObservableObject {
         lastError = nil
 
         do {
-            let objects = try await Task.detached { [serverURL, apiKey, acceptSelfSignedCerts] in
+            await pinLegacyCertificateIfNeeded()
+            let trust = tlsTrust
+            let objects = try await Task.detached { [serverURL, apiKey] in
                 try await PrtgClient.fetchObjects(
-                    serverURL: serverURL, token: apiKey, acceptSelfSignedCerts: acceptSelfSignedCerts
+                    serverURL: serverURL, token: apiKey, trust: trust
                 )
             }.value
             guard generation == serverGeneration else { return }
@@ -169,6 +178,7 @@ final class AppState: ObservableObject {
         } catch {
             guard generation == serverGeneration else { return }
             lastError = error.localizedDescription
+            noteCertificateError(error)
         }
 
         updateMenuModel()
@@ -192,14 +202,17 @@ final class AppState: ObservableObject {
     }
 
     func testConnection(serverURL: String, apiKey: String) async -> Bool {
+        untrustedFingerprint = nil
         do {
-            return try await Task.detached { [acceptSelfSignedCerts] in
+            let trust = tlsTrust
+            return try await Task.detached {
                 try await PrtgClient.testConnection(
-                    serverURL: serverURL, token: apiKey, acceptSelfSignedCerts: acceptSelfSignedCerts
+                    serverURL: serverURL, token: apiKey, trust: trust
                 )
             }.value
         } catch {
             lastError = error.localizedDescription
+            noteCertificateError(error)
             return false
         }
     }
@@ -207,29 +220,30 @@ final class AppState: ObservableObject {
     // MARK: - Write Actions
 
     func acknowledge(ids: [Int], message: String?) async {
-        await performWrite { serverURL, apiKey, acceptSelfSignedCerts in
+        await performWrite { serverURL, apiKey, trust in
             try await PrtgClient.acknowledgeAlarm(
                 objectIds: ids, message: message,
-                serverURL: serverURL, token: apiKey, acceptSelfSignedCerts: acceptSelfSignedCerts
+                serverURL: serverURL, token: apiKey, trust: trust
             )
         }
     }
 
     func pause(id: Int, minutes: Int?) async {
-        await performWrite { serverURL, apiKey, acceptSelfSignedCerts in
+        await performWrite { serverURL, apiKey, trust in
             try await PrtgClient.pauseObject(
                 objectId: id, minutes: minutes,
-                serverURL: serverURL, token: apiKey, acceptSelfSignedCerts: acceptSelfSignedCerts
+                serverURL: serverURL, token: apiKey, trust: trust
             )
         }
     }
 
     /// Failures surface through `actionError`, not `lastError`, so a read-only key does not look like an unreachable server.
-    private func performWrite(_ write: @escaping @Sendable (String, String, Bool) async throws -> Void) async {
+    private func performWrite(_ write: @escaping @Sendable (String, String, TLSTrust) async throws -> Void) async {
         guard !DemoData.isEnabled else { return }
         do {
-            try await Task.detached { [serverURL, apiKey, acceptSelfSignedCerts] in
-                try await write(serverURL, apiKey, acceptSelfSignedCerts)
+            let trust = tlsTrust
+            try await Task.detached { [serverURL, apiKey] in
+                try await write(serverURL, apiKey, trust)
             }.value
             actionError = nil
             // A fetch already in flight may predate the write, so wait for it and fetch again.
@@ -240,6 +254,7 @@ final class AppState: ObservableObject {
             await refresh()
         } catch {
             actionError = error.localizedDescription
+            noteCertificateError(error)
             updateMenuModel()
         }
     }

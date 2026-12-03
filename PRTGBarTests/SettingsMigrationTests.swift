@@ -58,7 +58,7 @@ final class SettingsMigrationTests: XCTestCase {
         for key in ["notifyOnStatusChange", "showAllProbes", "showAcknowledged"] {
             XCTAssertNil(defaults.object(forKey: key), key)
         }
-        XCTAssertEqual(defaults.integer(forKey: "settingsVersion"), 2)
+        XCTAssertEqual(defaults.integer(forKey: "settingsVersion"), SettingsMigration.version)
     }
 
     func testFreshInstallLeavesDefaultsUnset() {
@@ -67,7 +67,7 @@ final class SettingsMigrationTests: XCTestCase {
         for key in ["notifyOnDown", "notifyOnWarning", "notifyOnRecovery", "refreshInterval"] {
             XCTAssertNil(defaults.object(forKey: key), key)
         }
-        XCTAssertEqual(defaults.integer(forKey: "settingsVersion"), 2)
+        XCTAssertEqual(defaults.integer(forKey: "settingsVersion"), SettingsMigration.version)
     }
 
     func testInitialTabDependsOnServerURL() {
@@ -88,5 +88,31 @@ final class SettingsMigrationTests: XCTestCase {
 
         XCTAssertEqual(defaults.object(forKey: "notifyOnDown") as? Bool, true)
         XCTAssertEqual(defaults.double(forKey: "refreshInterval"), 45)
+    }
+
+    func testExistingServerKeepsAcceptingSelfSignedCertificatesAndGetsPinned() {
+        defaults.set("prtg.example.com", forKey: "serverURL")
+
+        SettingsMigration.run(defaults)
+
+        XCTAssertEqual(defaults.object(forKey: "acceptSelfSignedCerts") as? Bool, true)
+        XCTAssertTrue(defaults.bool(forKey: SettingsMigration.pinOnNextPollKey))
+    }
+
+    func testExplicitlyDisabledSelfSignedStaysOff() {
+        defaults.set("prtg.example.com", forKey: "serverURL")
+        defaults.set(false, forKey: "acceptSelfSignedCerts")
+
+        SettingsMigration.run(defaults)
+
+        XCTAssertEqual(defaults.object(forKey: "acceptSelfSignedCerts") as? Bool, false)
+        XCTAssertFalse(defaults.bool(forKey: SettingsMigration.pinOnNextPollKey))
+    }
+
+    func testNewInstallWritesNoCertificateSettings() {
+        SettingsMigration.run(defaults)
+
+        XCTAssertNil(defaults.object(forKey: "acceptSelfSignedCerts"))
+        XCTAssertFalse(defaults.bool(forKey: SettingsMigration.pinOnNextPollKey))
     }
 }

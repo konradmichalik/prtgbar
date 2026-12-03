@@ -17,6 +17,10 @@ struct ServerSettingsView: View {
                     .onSubmit(applyChanges)
                 SecureField("API Key", text: $apiKey, prompt: Text("API token from PRTG"))
                     .onSubmit(applyChanges)
+                if ServerAddress(serverURL)?.scheme == "http" {
+                    Text("This address uses http://. The API key is sent unencrypted.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
                 testRow
                 if let error = appState.keychainError {
                     Text(error).font(.caption).foregroundStyle(.red)
@@ -34,10 +38,12 @@ struct ServerSettingsView: View {
                 .onChange(of: appState.refreshInterval) { _, _ in appState.startPolling() }
             }
             Section("Security") {
-                Toggle("Accept self-signed certificates", isOn: $appState.acceptSelfSignedCerts)
-                Text("Enable this if your PRTG server uses a self-signed SSL certificate.")
+                Toggle("Trust a self-signed certificate", isOn: $appState.acceptSelfSignedCerts)
+                Text("Enable this if your PRTG server uses a self-signed certificate. "
+                    + "You confirm its fingerprint once, then only that certificate is accepted.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                certificateRows
             }
         }
         .formStyle(.grouped)
@@ -49,11 +55,36 @@ struct ServerSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in applyChanges() }
         .onChange(of: serverURL) { _, _ in connectionStatus = .idle }
         .onChange(of: apiKey) { _, _ in connectionStatus = .idle }
+        .onChange(of: appState.acceptSelfSignedCerts) { _, accepted in
+            if !accepted { appState.forgetCertificate() }
+        }
     }
 
     private func applyChanges() {
         guard serverURL != appState.serverURL || apiKey != appState.apiKey || appState.keychainError != nil else { return }
         appState.applyCredentials(serverURL: serverURL, apiKey: apiKey)
+    }
+
+    @ViewBuilder
+    private var certificateRows: some View {
+        if appState.acceptSelfSignedCerts {
+            if let fingerprint = appState.untrustedFingerprint {
+                Text("Server certificate, SHA-256: \(CertificateFingerprint.display(fingerprint))")
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                Button("Trust this certificate") {
+                    // Commit the address first, a server change drops the old pin.
+                    applyChanges()
+                    appState.trustCertificate(fingerprint)
+                    testConnection()
+                }
+            } else if !appState.pinnedCertificate.isEmpty {
+                Text("Trusted certificate, SHA-256: \(CertificateFingerprint.display(appState.pinnedCertificate))")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        }
     }
 
     private var testRow: some View {
