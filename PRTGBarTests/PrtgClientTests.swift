@@ -316,4 +316,19 @@ final class PrtgClientTests: XCTestCase {
             "Server returned error 400: Sorry, not allowed."
         )
     }
+
+    func testDecodeTableThrowsOnMalformedRow() {
+        let json = #"{"sensors":[{"objid":1,"name":"Ping"},{"objid":"x","name":"Bad"}]}"#
+        XCTAssertThrowsError(try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor))
+    }
+
+    func testDecodeTableThrowsWithoutKnownKey() {
+        let json = #"{"treesize":0}"#
+        XCTAssertThrowsError(try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor))
+    }
+
+    func testDecodeTableAcceptsEmptyTable() throws {
+        let json = #"{"sensors":[]}"#
+        XCTAssertTrue(try PrtgClient.decodeTable(Data(json.utf8), kind: .sensor).isEmpty)
+    }
 }
