@@ -49,9 +49,7 @@ struct MenuModel {
     // MARK: - Private
 
     private static func host(of serverURL: String) -> String {
-        let trimmed = serverURL.trimmingCharacters(in: .whitespaces)
-        let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
-        return URL(string: withScheme)?.host ?? trimmed
+        ServerAddress(serverURL)?.host ?? serverURL.trimmingCharacters(in: .whitespaces)
     }
 
     private static func summary(of roots: [TreeNode]) -> StatusSummary {

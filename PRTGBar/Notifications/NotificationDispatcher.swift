@@ -22,10 +22,7 @@ enum NotificationDispatcher {
 
     /// Object ids are only unique per server, so actions check this against the current server first.
     static func serverKey(_ serverURL: String) -> String {
-        serverURL
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            .lowercased()
+        ServerAddress(serverURL)?.key ?? serverURL.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     static func content(for alert: Alert, soundEnabled: Bool, server: String) -> UNMutableNotificationContent {

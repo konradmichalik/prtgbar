@@ -309,28 +309,11 @@ enum PrtgClient {
         token: String,
         queryItems: [URLQueryItem] = []
     ) throws -> URL {
-        let baseURL = serverURL
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-
-        guard var components = URLComponents(string: baseURL) else {
+        guard let address = ServerAddress(serverURL),
+              let url = address.url(path: path, queryItems: queryItems + [URLQueryItem(name: "apitoken", value: token)])
+        else {
             throw PrtgClientError.invalidURL
         }
-
-        if components.scheme == nil {
-            components.scheme = "https"
-        }
-
-        components.path = path
-
-        var allItems = queryItems
-        allItems.append(URLQueryItem(name: "apitoken", value: token))
-        components.queryItems = allItems
-
-        guard let url = components.url else {
-            throw PrtgClientError.invalidURL
-        }
-
         return url
     }
 
