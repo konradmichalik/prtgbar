@@ -95,4 +95,23 @@ final class TreeBuildingTests: XCTestCase {
         XCTAssertEqual(children[1].kind, .device)
         XCTAssertEqual(children[2].kind, .sensor)
     }
+
+    func testBuildTreeIgnoresRepeatedObjectIds() {
+        let objects = [
+            PrtgObject(
+                id: 1, name: "Probe", kind: .probedevice,
+                status: .up, message: nil, parent: nil,
+                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+            ),
+            PrtgObject(
+                id: 1, name: "Probe copy", kind: .probedevice,
+                status: .up, message: nil, parent: nil,
+                tags: nil, active: true, sensorStatusSummary: nil, lastDown: nil
+            ),
+        ]
+
+        let tree = TreeBuilder.buildTree(from: objects)
+
+        XCTAssertEqual(tree.map(\.name), ["Probe"])
+    }
 }
