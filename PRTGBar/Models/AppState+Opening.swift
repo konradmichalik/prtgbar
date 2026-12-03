@@ -22,15 +22,10 @@ extension AppState {
 
     func open(path: String, objectId: Int?) {
         let server = DemoData.isEnabled ? DemoData.serverURL : serverURL
-        let base = server
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard var components = URLComponents(string: base.contains("://") ? base : "https://\(base)") else { return }
         // The web UI listens on the default HTTPS port even when the API uses another one.
-        components.port = nil
-        components.path = path
-        components.queryItems = objectId.map { [URLQueryItem(name: "id", value: "\($0)")] }
-        guard let url = components.url else { return }
+        guard let url = ServerAddress(server)?.url(
+            path: path, queryItems: objectId.map { [URLQueryItem(name: "id", value: "\($0)")] }, includePort: false
+        ) else { return }
         NSWorkspace.shared.open(url)
     }
 }
