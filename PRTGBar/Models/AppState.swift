@@ -46,17 +46,9 @@ final class AppState: ObservableObject {
 
     // MARK: - API Key (Keychain)
 
-    var apiKey: String {
-        get { KeychainService.read(account: "api-key") ?? "" }
-        set {
-            if newValue.isEmpty {
-                KeychainService.delete(account: "api-key")
-            } else {
-                KeychainService.save(newValue, account: "api-key")
-            }
-            objectWillChange.send()
-        }
-    }
+    /// Set when the last save to the Keychain failed. The key then only lives in memory until the app quits.
+    @Published var keychainError: String?
+    var cachedAPIKey: String?
 
     // MARK: - Lifecycle
 
@@ -138,7 +130,7 @@ final class AppState: ObservableObject {
     /// Called once the user commits the Server tab, never per keystroke, so no half-typed host receives the token.
     func applyCredentials(serverURL: String, apiKey: String) {
         if serverURL != self.serverURL { self.serverURL = serverURL }
-        if apiKey != self.apiKey {
+        if apiKey != self.apiKey || keychainError != nil {
             self.apiKey = apiKey
             // A fetch still running with the old key must not answer for the new one.
             serverGeneration += 1

@@ -18,6 +18,9 @@ struct ServerSettingsView: View {
                 SecureField("API Key", text: $apiKey, prompt: Text("API token from PRTG"))
                     .onSubmit(applyChanges)
                 testRow
+                if let error = appState.keychainError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
                 if connectionStatus == .failed, let error = appState.lastError {
                     Text(error).font(.caption).foregroundStyle(.red)
                 }
@@ -49,7 +52,7 @@ struct ServerSettingsView: View {
     }
 
     private func applyChanges() {
-        guard serverURL != appState.serverURL || apiKey != appState.apiKey else { return }
+        guard serverURL != appState.serverURL || apiKey != appState.apiKey || appState.keychainError != nil else { return }
         appState.applyCredentials(serverURL: serverURL, apiKey: apiKey)
     }
 
