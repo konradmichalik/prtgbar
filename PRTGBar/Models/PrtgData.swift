@@ -251,6 +251,8 @@ struct ProblemItem: Identifiable {
 
 enum TreeBuilder {
     static func buildTree(from objects: [PrtgObject]) -> [TreeNode] {
+        var seenIds = Set<Int>()
+        let objects = objects.filter { seenIds.insert($0.id).inserted }
         let nodes = objects.map { obj in
             TreeNode(
                 id: obj.id,
