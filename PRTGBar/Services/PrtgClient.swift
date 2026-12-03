@@ -39,13 +39,14 @@ private struct V1TableResponse: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: DynamicKey.self)
         for key in ["sensors", "devices", "groups", "probenode"] {
-            if let k = DynamicKey(stringValue: key),
-               let rows = try? container.decode([V1Row].self, forKey: k) {
-                items = rows
+            if let k = DynamicKey(stringValue: key), container.contains(k) {
+                items = try container.decode([V1Row].self, forKey: k)
                 return
             }
         }
-        items = []
+        throw DecodingError.dataCorrupted(
+            .init(codingPath: decoder.codingPath, debugDescription: "No table key found in response")
+        )
     }
 }
 
