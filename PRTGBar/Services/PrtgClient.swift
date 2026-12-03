@@ -269,7 +269,8 @@ enum PrtgClient {
             active: active,
             sensorStatusSummary: summary,
             lastDown: lastDown,
-            lastValue: kind == .sensor ? row.lastvalue : nil
+            lastValue: kind == .sensor ? row.lastvalue : nil,
+            isAcknowledged: kind == .sensor && row.statusRaw == 13
         )
     }
 

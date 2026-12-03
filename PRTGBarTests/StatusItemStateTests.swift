@@ -21,7 +21,7 @@ final class StatusItemStateTests: XCTestCase {
         let sensors = [
             TreeNode(id: 1, name: "a", kind: .sensor, status: .down),
             TreeNode(id: 2, name: "b", kind: .sensor, status: .partialdown),
-            TreeNode(id: 3, name: "c", kind: .sensor, status: .down, message: "Acknowledged by admin: ok"),
+            TreeNode(id: 3, name: "c", kind: .sensor, status: .down, message: "Acknowledged by admin: ok", isAcknowledged: true),
             TreeNode(id: 4, name: "d", kind: .sensor, status: .warning),
         ]
         let model = makeModel(roots: [TreeNode(id: 10, name: "dev", kind: .device, status: .down, children: sensors)])

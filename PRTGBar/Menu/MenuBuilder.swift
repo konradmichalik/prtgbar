@@ -193,7 +193,7 @@ extension MenuBuilder.Context {
             id: item.id,
             name: item.sensorName,
             status: item.status,
-            message: item.message.map { SensorMessage($0).text },
+            message: item.message.map { SensorMessage.text($0, isAcknowledged: item.isAcknowledged) },
             deviceName: item.deviceName,
             breadcrumb: breadcrumb(for: item),
             since: item.downSince,

@@ -297,7 +297,7 @@ final class MenuBuilderTests: XCTestCase {
             TreeNode(id: 4, name: "CPU", kind: .sensor, status: .paused),
         ])
         let nas = TreeNode(id: 200, name: "nas", kind: .device, status: .up, children: [
-            TreeNode(id: 5, name: "Backup", kind: .sensor, status: .down, message: "Acknowledged by admin: later"),
+            TreeNode(id: 5, name: "Backup", kind: .sensor, status: .down, message: "Acknowledged by admin: later", isAcknowledged: true),
             TreeNode(id: 6, name: "Ping", kind: .sensor, status: .up),
         ])
         let probe = TreeNode(id: 1000, name: "Probe", kind: .probedevice, status: .up, children: [
