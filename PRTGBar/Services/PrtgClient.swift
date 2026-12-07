@@ -78,16 +78,17 @@ private struct V1Row: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         objid = try c.decode(Int.self, forKey: .objid)
         name = try c.decode(String.self, forKey: .name)
-        statusRaw = try c.decodeIfPresent(Int.self, forKey: .statusRaw)
+        statusRaw = Self.decodeLenient(c, .statusRaw)
         messageRaw = try c.decodeIfPresent(String.self, forKey: .messageRaw)
-        parentid = try c.decodeIfPresent(Int.self, forKey: .parentid)
+        parentid = Self.decodeLenient(c, .parentid)
         lastvalue = try? c.decodeIfPresent(String.self, forKey: .lastvalue)
         downtimesinceRaw = Self.decodeLenient(c, .downtimesinceRaw)
         lastdownRaw = Self.decodeLenient(c, .lastdownRaw)
         lastupRaw = Self.decodeLenient(c, .lastupRaw)
     }
 
-    // PRTG sends these as a number, a string, or not at all, depending on sensor state
+    // PRTG sends these as a number, a string, or not at all, depending on sensor state. Non-device rows such as
+    // notifications in the probenode table carry an empty status.
     private static func decodeLenient<T: Decodable & LosslessStringConvertible>(
         _ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys
     ) -> T? {
