@@ -89,7 +89,9 @@ PRTGBar/
 │   ├── PrtgClient.swift            Async v1 API client, dual SSL sessions
 │   ├── PrtgClient+WriteActions.swift  Acknowledge and pause
 │   ├── KeychainService.swift       Thin Security framework wrapper
-│   └── KeychainBinding.swift       Rewrites the key once per version so updates stop prompting
+│   ├── KeychainBinding.swift       Rewrites the key once per version so updates stop prompting
+│   ├── KeyBackend.swift            Keychain or security tool as the key store, and moving between them
+│   └── SecurityTool.swift          Runs /usr/bin/security, the key travels over stdin
 └── Views/
     ├── SettingsView.swift          Tab container for the settings
     ├── Settings/                   General, Server and Notifications tabs

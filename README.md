@@ -68,6 +68,7 @@ Open **Settings…** from the PRTGBar menu (or press `⌘,`) and configure your 
 |---------|-------------|
 | **Server URL** | Your PRTG hostname or IP, e.g. `prtg.example.com`. HTTPS is assumed when no scheme is specified. |
 | **API Key** | A PRTG API token. Stored in the macOS Keychain. |
+| **Store the API key via the macOS security tool** | Off by default. Keeps the key in an item created by `/usr/bin/security`, so an update does not trigger a Keychain prompt. Any app running as your user can then read the key without asking, so use the key of a read-only PRTG user. |
 | **Accept self-signed certificates** | Allow connections to PRTG instances with self-signed SSL certificates. Enabled by default. |
 
 > [!WARNING]
