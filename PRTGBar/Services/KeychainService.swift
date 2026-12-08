@@ -15,7 +15,7 @@ struct KeychainError: LocalizedError {
 }
 
 enum KeychainService {
-    private static let service = "com.konradmichalik.prtgbar"
+    static let service = "com.konradmichalik.prtgbar"
 
     /// `previous` is the value the caller has already read, so no second read (and no second prompt) is needed.
     static func save(_ value: String, account: String, previous: String? = nil) throws {

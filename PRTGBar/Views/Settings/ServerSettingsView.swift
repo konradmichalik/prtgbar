@@ -39,6 +39,13 @@ struct ServerSettingsView: View {
                 .onChange(of: appState.refreshInterval) { _, _ in appState.startPolling() }
             }
             Section("Security") {
+                Toggle("Store the API key via the macOS security tool", isOn: Binding(
+                    get: { appState.usesSecurityTool }, set: { appState.setUsesSecurityTool($0) }
+                ))
+                Text("No Keychain prompt after an update. Any app running under your user account can then read the API key "
+                     + "without asking. Use the key of a read-only PRTG user.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle("Trust a self-signed certificate", isOn: $appState.acceptSelfSignedCerts)
                 Text("Enable this if your PRTG server uses a self-signed certificate. "
                     + "You confirm its fingerprint once, then only that certificate is accepted.")
