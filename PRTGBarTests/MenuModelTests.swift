@@ -69,6 +69,15 @@ final class MenuModelTests: XCTestCase {
         XCTAssertTrue(MenuModel.make(MenuModel.Input(serverURL: "prtg.example.com", hasAPIKey: true)).isConfigured)
     }
 
+    func testLockedKeychainIsNotTheSameAsAMissingKey() {
+        let locked = MenuModel.make(MenuModel.Input(serverURL: "prtg.example.com", hasAPIKey: false, keychainLocked: true))
+        let missing = MenuModel.make(MenuModel.Input(serverURL: "prtg.example.com", hasAPIKey: false))
+
+        XCTAssertTrue(locked.isKeychainLocked)
+        XCTAssertFalse(missing.isKeychainLocked)
+        XCTAssertFalse(locked.isConfigured)
+    }
+
     func testSummaryCountsUnacknowledgedSensorsOnly() {
         let sensors = [
             TreeNode(id: 1, name: "a", kind: .sensor, status: .up),

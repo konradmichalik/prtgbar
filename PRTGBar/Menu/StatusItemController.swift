@@ -57,6 +57,10 @@ final class StatusItemController: NSObject, NSMenuDelegate, MenuActions {
         NotificationCenter.default.post(name: .prtgBarOpenSettings, object: nil)
     }
 
+    func unlockKeychain() {
+        appState.unlockKeychain()
+    }
+
     func quit() {
         NSApp.terminate(nil)
     }

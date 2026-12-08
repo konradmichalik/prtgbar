@@ -286,6 +286,20 @@ final class MenuBuilderTests: XCTestCase {
         XCTAssertEqual(MenuBuilder.minutesUntilNextMorning(from: early, calendar: calendar), 30)
     }
 
+    func testLockedKeychainOffersUnlockInsteadOfSetup() {
+        let actions = RecordingActions()
+        let model = MenuModel.make(MenuModel.Input(
+            serverURL: "https://prtg.example.com", hasAPIKey: false, keychainLocked: true
+        ))
+        let menu = MenuBuilder.build(model, history: { _ in nil }, actions: actions)
+
+        XCTAssertNil(item("Set up PRTG", in: menu))
+        let unlock = item("Keychain locked", in: menu)
+        XCTAssertNotNil(unlock)
+        trigger(unlock ?? NSMenuItem())
+        XCTAssertEqual(actions.unlockCount, 1)
+    }
+
     // MARK: - Helpers
 
     private func makeModel(error: String? = nil, actionError: String? = nil, snoozedUntil: Date? = nil,
@@ -363,8 +377,10 @@ private final class RecordingActions: MenuActions {
     var acknowledged: [[Int]] = []
     var paused: [(id: Int, minutes: Int?)] = []
     var refreshCount = 0
+    var unlockCount = 0
 
     func openPRTG() {}
+    func unlockKeychain() { unlockCount += 1 }
     func refresh() { refreshCount += 1 }
     func openSettings() {}
     func quit() {}

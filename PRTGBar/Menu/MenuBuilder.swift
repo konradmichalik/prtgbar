@@ -6,6 +6,7 @@ protocol MenuActions: AnyObject {
     func openPRTG()
     func refresh()
     func openSettings()
+    func unlockKeychain()
     func quit()
     func open(objectId: Int)
     func acknowledge(sensorIds: [Int])
@@ -140,6 +141,9 @@ enum MenuBuilder {
 
 extension MenuBuilder.Context {
     func mainItems() -> [NSMenuItem] {
+        if model.isKeychainLocked {
+            return [action("Keychain locked, click to unlock") { $0.unlockKeychain() }, .separator()] + appItems()
+        }
         guard model.isConfigured else {
             return [action("Set up PRTG…") { $0.openSettings() }, .separator()] + appItems()
         }
