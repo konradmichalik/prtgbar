@@ -8,6 +8,9 @@ extension AppState {
             do {
                 let stored = try KeychainService.read(account: "api-key") ?? ""
                 cachedAPIKey = stored
+                KeychainBinding.rebindIfNeeded(stored, account: "api-key") {
+                    try KeychainService.save($0, account: "api-key", previous: $0)
+                }
                 return stored
             } catch {
                 return ""
@@ -20,6 +23,7 @@ extension AppState {
                     try KeychainService.delete(account: "api-key")
                 } else {
                     try KeychainService.save(newValue, account: "api-key")
+                    KeychainBinding.recordBound()
                 }
                 keychainError = nil
             } catch {

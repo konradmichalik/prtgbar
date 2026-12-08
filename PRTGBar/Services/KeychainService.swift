@@ -12,11 +12,12 @@ struct KeychainError: LocalizedError {
 enum KeychainService {
     private static let service = "com.konradmichalik.prtgbar"
 
-    static func save(_ value: String, account: String) throws {
-        let previous = try? read(account: account)
+    /// `previous` is the value the caller has already read, so no second read (and no second prompt) is needed.
+    static func save(_ value: String, account: String, previous: String? = nil) throws {
+        let previous = previous ?? (try? read(account: account))
 
-        // Delete first so a fresh ACL is created with the current code signature.
-        // This prevents Keychain prompts after ad-hoc re-signing ("Sign to Run Locally").
+        // Delete first so a fresh ACL is created with the current code signature. After an update,
+        // KeychainBinding calls this once, which is what stops the prompts on ad-hoc re-signed builds.
         try delete(account: account)
 
         let status = add(value, account: account)
