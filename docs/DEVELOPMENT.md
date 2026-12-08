@@ -88,7 +88,8 @@ PRTGBar/
 ├── Services/
 │   ├── PrtgClient.swift            Async v1 API client, dual SSL sessions
 │   ├── PrtgClient+WriteActions.swift  Acknowledge and pause
-│   └── KeychainService.swift       Thin Security framework wrapper
+│   ├── KeychainService.swift       Thin Security framework wrapper
+│   └── KeychainBinding.swift       Rewrites the key once per version so updates stop prompting
 └── Views/
     ├── SettingsView.swift          Tab container for the settings
     ├── Settings/                   General, Server and Notifications tabs
