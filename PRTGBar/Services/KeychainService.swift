@@ -4,6 +4,11 @@ import Security
 struct KeychainError: LocalizedError {
     let status: OSStatus
 
+    /// The item cannot be read without the user: the Keychain is locked, or an access prompt would be needed or was denied.
+    var requiresUser: Bool {
+        [errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled].contains(status)
+    }
+
     var errorDescription: String? {
         SecCopyErrorMessageString(status, nil) as String? ?? "Keychain status \(status)"
     }
@@ -28,7 +33,16 @@ enum KeychainService {
     }
 
     /// Returns nil when no item exists and throws for any other failure, so callers can tell the two apart.
-    static func read(account: String) throws -> String? {
+    /// Without `allowingPrompt` a read that would show a Keychain dialog throws instead, see `KeychainError.requiresUser`.
+    static func read(account: String, allowingPrompt: Bool = true) throws -> String? {
+        // The item lives in the file-based keychain, where only this switch suppresses the access dialog.
+        // kSecUseAuthenticationUI would skip such an item silently, and kSecUseNoAuthenticationUI covers only
+        // the Data Protection keychain (SecItem.h).
+        if !allowingPrompt {
+            SecKeychainSetUserInteractionAllowed(false)
+        }
+        defer { if !allowingPrompt { SecKeychainSetUserInteractionAllowed(true) } }
+
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,

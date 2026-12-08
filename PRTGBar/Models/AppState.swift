@@ -52,6 +52,8 @@ final class AppState: ObservableObject {
     /// Set when the last save to the Keychain failed. The key then only lives in memory until the app quits.
     @Published var keychainError: String?
     var cachedAPIKey: String?
+    /// The key exists but a read would need the user, so the menu offers to unlock instead of asking at launch.
+    @Published var keychainLocked = false
 
     // MARK: - Lifecycle
 
@@ -287,19 +289,17 @@ final class AppState: ObservableObject {
         }
     }
 
-    func activeSnoozeEnd(now: Date) -> Date? {
-        let end = Date(timeIntervalSince1970: snoozedUntil)
-        return snoozedUntil > 0 && end > now ? end : nil
-    }
-
     func updateMenuModel(now: Date = Date()) {
+        // Reading the key updates `keychainLocked`, so it has to run before the flag is read below.
+        let hasAPIKey = DemoData.isEnabled || !apiKey.isEmpty
         menuModel = MenuModel.make(MenuModel.Input(
             roots: treeNodes,
             timestamps: problemTimestamps,
             sort: ProblemSort(rawValue: problemSort) ?? .newestFirst,
             projectLevel: projectLevel,
             serverURL: DemoData.isEnabled ? DemoData.serverURL : serverURL,
-            hasAPIKey: DemoData.isEnabled || !apiKey.isEmpty,
+            hasAPIKey: hasAPIKey,
+            keychainLocked: keychainLocked,
             lastUpdated: lastUpdated,
             error: lastError,
             actionError: actionError,

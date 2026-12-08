@@ -11,6 +11,8 @@ struct MenuModel {
     let actionError: String?
     let snoozedUntil: Date?
     let isConfigured: Bool
+    /// The key exists but cannot be read without the user, which is not the same as no key being set up.
+    let isKeychainLocked: Bool
     let showHistory: Bool
 
     struct Input {
@@ -22,6 +24,7 @@ struct MenuModel {
         var serverURL = ""
         /// Only whether a key exists; the key itself never enters the model.
         var hasAPIKey = false
+        var keychainLocked = false
         var lastUpdated: Date?
         var error: String?
         var actionError: String?
@@ -42,6 +45,7 @@ struct MenuModel {
             actionError: input.actionError,
             snoozedUntil: input.snoozedUntil,
             isConfigured: !input.serverURL.isEmpty && input.hasAPIKey,
+            isKeychainLocked: input.keychainLocked,
             showHistory: input.showHistory
         )
     }

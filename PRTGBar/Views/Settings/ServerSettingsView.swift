@@ -4,6 +4,7 @@ struct ServerSettingsView: View {
     @EnvironmentObject var appState: AppState
     @State private var serverURL = ""
     @State private var apiKey = ""
+    @State private var loadedAPIKey = ""
     @State private var connectionStatus: ConnectionStatus = .idle
 
     private enum ConnectionStatus {
@@ -50,6 +51,12 @@ struct ServerSettingsView: View {
         .onAppear {
             serverURL = appState.serverURL
             apiKey = appState.apiKey
+            loadedAPIKey = apiKey
+        }
+        .onChange(of: appState.keychainLocked) { _, locked in
+            guard !locked, apiKey == loadedAPIKey else { return }
+            apiKey = appState.apiKey
+            loadedAPIKey = apiKey
         }
         .onDisappear(perform: applyChanges)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in applyChanges() }
@@ -60,9 +67,15 @@ struct ServerSettingsView: View {
         }
     }
 
+    /// The field is empty while the Keychain is locked, so an unedited field must not clear the stored key.
+    static func keyToApply(field: String, loaded: String, current: String) -> String {
+        field == loaded ? current : field
+    }
+
     private func applyChanges() {
-        guard serverURL != appState.serverURL || apiKey != appState.apiKey || appState.keychainError != nil else { return }
-        appState.applyCredentials(serverURL: serverURL, apiKey: apiKey)
+        let key = Self.keyToApply(field: apiKey, loaded: loadedAPIKey, current: appState.apiKey)
+        guard serverURL != appState.serverURL || key != appState.apiKey || appState.keychainError != nil else { return }
+        appState.applyCredentials(serverURL: serverURL, apiKey: key)
     }
 
     @ViewBuilder
