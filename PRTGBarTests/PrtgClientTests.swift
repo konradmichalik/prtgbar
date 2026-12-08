@@ -41,6 +41,20 @@ final class PrtgClientTests: XCTestCase {
         XCTAssertEqual(objects.map(\.parentId), [nil, nil, 7])
     }
 
+    func testProbenodeRowWithEmptyStatusDoesNotBreakTheTable() throws {
+        let json = #"""
+        {"probenode":[
+        {"objid":0,"name":"Root","status_raw":3,"parentid":-1000},
+        {"objid":300,"name":"Email notification","status_raw":"","parentid":-3}]}
+        """#
+
+        let objects = try PrtgClient.decodeTable(Data(json.utf8), kind: .probedevice)
+
+        XCTAssertEqual(objects.map(\.id), [0, 300])
+        XCTAssertEqual(objects.map(\.status), [.up, .unknown])
+        XCTAssertEqual(objects.map(\.parentId), [nil, nil])
+    }
+
     // MARK: - Problem Since
 
     private func ole(secondsAgo: Double) -> Double {
