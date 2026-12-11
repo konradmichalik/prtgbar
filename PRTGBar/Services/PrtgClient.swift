@@ -127,8 +127,18 @@ enum PrtgClient {
             serverURL: serverURL, token: token, content: "sensors", kind: .sensor, trust: trust
         )
 
-        let filteredGroups = try await groups.filter { $0.parentId != nil }
-        return try await probes + filteredGroups + devices + sensors
+        return try await merge(probes: probes, groups: groups, devices: devices, sensors: sensors)
+    }
+
+    /// The probenode table can list the whole tree, so a row also present in a more specific table must not win
+    /// as a probe, or its sensors would no longer be sensors.
+    static func merge(
+        probes: [PrtgObject], groups: [PrtgObject], devices: [PrtgObject], sensors: [PrtgObject]
+    ) -> [PrtgObject] {
+        let filteredGroups = groups.filter { $0.parentId != nil }
+        let specific = filteredGroups + devices + sensors
+        let specificIds = Set(specific.map(\.id))
+        return probes.filter { !specificIds.contains($0.id) } + specific
     }
 
     // MARK: - Test Connection

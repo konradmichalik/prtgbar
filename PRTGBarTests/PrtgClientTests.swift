@@ -14,6 +14,28 @@ final class PrtgClientTests: XCTestCase {
         XCTAssertEqual(TreeBuilder.buildTree(from: objects).first?.lastValue, "8 msec")
     }
 
+    func testMergeKeepsSensorKindWhenProbenodeTableListsTheWholeTree() throws {
+        let probenode = #"""
+        {"probenode":[{"objid":1,"name":"Probe","status_raw":3,"parentid":0},
+        {"objid":10,"name":"Group","status_raw":3,"parentid":1},
+        {"objid":20,"name":"Ping","status_raw":3,"parentid":10}]}
+        """#
+        let groups = #"{"groups":[{"objid":10,"name":"Group","status_raw":3,"parentid":1}]}"#
+        let sensors = #"{"sensors":[{"objid":20,"name":"Ping","status_raw":3,"parentid":10}]}"#
+
+        let objects = PrtgClient.merge(
+            probes: try PrtgClient.decodeTable(Data(probenode.utf8), kind: .probedevice),
+            groups: try PrtgClient.decodeTable(Data(groups.utf8), kind: .group),
+            devices: [],
+            sensors: try PrtgClient.decodeTable(Data(sensors.utf8), kind: .sensor)
+        )
+
+        XCTAssertEqual(objects.first { $0.id == 20 }?.kind, .sensor)
+        XCTAssertEqual(objects.first { $0.id == 10 }?.kind, .group)
+        XCTAssertEqual(objects.first { $0.id == 1 }?.kind, .probedevice)
+        XCTAssertEqual(objects.count, 3)
+    }
+
     func testStatusCode13IsAcknowledgedRegardlessOfMessageLanguage() throws {
         let json = #"{"sensors":[{"objid":1,"name":"Ping","status_raw":13,"message_raw":"Confirmé par admin [x]: connu"}]}"#
 
